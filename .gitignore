@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Secrets / local config (contains the Spoonacular API key)
+local.properties
+
+# Keystores
+*.jks
+*.keystore
+
+# Built APKs
+*.apk
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

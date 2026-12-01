@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">Dinner Recipes</string>
+    
+    <!-- Main Screens -->
+    <string name="today_s_meals">Today\'s Meals</string>
+    <string name="fridge_tab">Fridge</string>
+    <string name="recipes_tab">Recipes</string>
+    <string name="settings_title">Settings</string>
+
+    <!-- Meal Selection -->
+    <string name="select_a_meal">Select a meal</string>
+    <string name="meal_1">Meal 1</string>
+    <string name="meal_2">Meal 2</string>
+    <string name="meal_3">Meal 3</string>
+
+    <!-- Fridge Inventory -->
+    <string name="add_ingredients">Add Ingredients</string>
+    <string name="fridge_inventory">Fridge Inventory</string>
+    <string name="use_fridge_items">Use Fridge Items</string>
+    <string name="clear_fridge">Clear Fridge List</string>
+
+    <!-- Settings -->
+    <string name="import_url">Import Recipe URL</string>
+    <string name="sign_in_google">Sign In with Google</string>
+    <string name="backup_restore">Backup &amp; Restore</string>
+    <string name="clear_data">Clear All Data</string>
+    <string name="meal_preferences">Meal Preferences</string>
+
+    <!-- Recipe Import -->
+    <string name="paste_url">Paste recipe URL here</string>
+    <string name="import_from_url">Import from URL</string>
+    <string name="url_import_failed">Failed to import: Invalid URL</string>
+
+    <!-- Notifications -->
+    <string name="new_recipes_available">New recipes have arrived!</string>
+    <string name="tap_to_see">Tap to see what\'s for dinner</string>
+    
+    <!-- Learning -->
+    <string name="we_learn_from_you">We learn your preferences over time</string>
+    <string name="you_selected_this">You selected this meal - we\'ll remember!</string>
+
+    <!-- Empty States -->
+    <string name="no_recipes_yet">No recipes yet. Import some URLs or let us fetch them automatically!</string>
+    <string name="empty_fridge">Your fridge is empty. Add ingredients to get custom meal suggestions.</string>
+</resources>

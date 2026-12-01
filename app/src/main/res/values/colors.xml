@@ -1,0 +1,31 @@
+<resources>
+    <!-- Warm, friendly color palette -->
+    <color name="primary">#FF6B35</color>        <!-- Warm orange - energetic but cozy -->
+    <color name="on_primary">#FFFFFF</color>     <!-- White text on primary -->
+    
+    <color name="secondary">#E74C3C</color>      <!-- Coral red - for actions, selection -->
+    <color name="tertiary">#F39C12</color>       <!-- Golden yellow - warm highlights -->
+    
+    <!-- Background colors -->
+    <color name="background">#FDFBF7</color>      <!-- Warm off-white base -->
+    <color name="surface">#FFFFFF</color>         <!-- White cards -->
+    <color name="card_background">#FFFDF9</color> <!-- Very light warm surface -->
+    
+    <!-- Text colors -->
+    <color name="on_surface">#2C1810</color>      <!-- Dark brownish-black (warmer than pure black) -->
+    <color name="on_surface_variant">#5D4037</color>
+    <color name="hint">#9E8A7F</color>             <!-- Muted text -->
+    
+    <!-- Success/Error states -->
+    <color name="success">#27AE60</color>         <!-- Green for positive feedback -->
+    <color name="error">#C0392B</color>           <!-- Deep red for errors -->
+    
+    <!-- Border and divider -->
+    <color name="divider">#EBE5DE</color>
+    <color name="border">#F0E8E4</color>
+    
+    <!-- Accent colors for different meal types -->
+    <color name="accent_blue">#3498DB</color>     <!-- For seafood, light meals -->
+    <color name="accent_green">#27AE60</color>    <!-- For healthy, veggie options -->
+    <color name="accent_purple">#9B59B6</color>   <!-- For desserts or special items -->
+</resources>
