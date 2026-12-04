@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -50,8 +52,16 @@ fun RecipeDetailScreen(
     recipe: Recipe,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
+    keepScreenOn: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    if (keepScreenOn) {
+        val view = LocalView.current
+        DisposableEffect(Unit) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+    }
     // Live serving count — starts at the recipe's base, resets on each open
     var currentServings by remember(recipe.id) { mutableIntStateOf(recipe.servings.coerceAtLeast(1)) }
     val scale: Double = currentServings.toDouble() / recipe.servings.coerceAtLeast(1)

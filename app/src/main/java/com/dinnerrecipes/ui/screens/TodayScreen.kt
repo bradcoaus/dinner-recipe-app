@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -84,6 +85,7 @@ fun TodayScreen(
     onRetryIngredients: () -> Unit,
     onRejectFridge: (String) -> Unit,
     onRejectIngredient: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     onFilterSelected: (MealFilter) -> Unit,
     onRetryPicks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -109,26 +111,35 @@ fun TodayScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = "Today's Meals",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Pick one for tonight",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                TextButton(onClick = { showImportDialog = true }) {
+Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Today's Meals",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "Pick one for tonight",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                )
+            }
+            TextButton(onClick = { showImportDialog = true }) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Import", color = MaterialTheme.colorScheme.primary)
+            }
+                IconButton(onClick = onOpenSettings) {
                     Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
+                        imageVector = Icons.Filled.Settings,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Import recipe", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -311,7 +322,7 @@ fun TodayScreen(
             is TodayPicks.Loaded -> {
                 if (fp.recipes.isNotEmpty()) {
                     item(key = "fridge_api_header") { SectionHeader("Fresh from your fridge") }
-                    items(fp.recipes, key = { "fridgeapi-${it.id}" }) { recipe ->
+                    items(fp.recipes.distinctBy { it.id }, key = { "fridgeapi-${it.id}" }) { recipe ->
                         RecipeCard(
                             recipe = recipe,
                             onClick = { onPickFridgeRecipe(recipe) },
@@ -473,7 +484,7 @@ private fun IngredientSearchCard(
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(4.dp))
-                        picks.recipes.forEach { recipe ->
+                        picks.recipes.distinctBy { it.id }.forEach { recipe ->
                             RecipeCard(
                                 recipe = recipe,
                                 onClick = { onPickRecipe(recipe) },

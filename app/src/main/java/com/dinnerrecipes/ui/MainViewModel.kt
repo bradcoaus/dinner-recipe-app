@@ -158,9 +158,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleFavorite(recipe: Recipe) {
         viewModelScope.launch {
-            val newValue = !recipe.isFavorite
-            if (newValue && recipeDao.getById(recipe.id) == null) {
+            val existing = recipeDao.getById(recipe.id)
+            val newValue = existing?.isFavorite != true
+            if (newValue && existing == null) {
                 recipeDao.upsert(recipe.toEntity(status = "APPROVED"))
+                recipeDao.deleteIngredientsFor(recipe.id)
                 recipeDao.upsertIngredients(
                     recipe.ingredients.map { ing ->
                         RecipeIngredientEntity(
@@ -244,6 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val recipe = RecipeRepository.mapToRecipe(detail)
                     chosenIds.add(recipe.id)
                     recipeDao.upsert(recipe.toEntity(status = "PICK"))
+                    recipeDao.deleteIngredientsFor(recipe.id)
                     recipeDao.upsertIngredients(
                         recipe.ingredients.map { ing ->
                             RecipeIngredientEntity(
@@ -325,6 +328,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val recipe = RecipeRepository.mapMealDb(detail)
                 chosenIds.add(recipe.id)
                 recipeDao.upsert(recipe.toEntity(status = "PICK"))
+                recipeDao.deleteIngredientsFor(recipe.id)
                 recipeDao.upsertIngredients(
                     recipe.ingredients.map { ing ->
                         RecipeIngredientEntity(
@@ -627,6 +631,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val recipe = RecipeImporter.importRecipe(trimmed)
                 recipeDao.upsert(recipe.toEntity(status = "IMPORTED"))
+                recipeDao.deleteIngredientsFor(recipe.id)
                 recipeDao.upsertIngredients(
                     recipe.ingredients.map { ingredient ->
                         RecipeIngredientEntity(
@@ -664,6 +669,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 recipeDao.upsert(recipe.toEntity(status = "IMPORTED"))
+                recipeDao.deleteIngredientsFor(recipe.id)
                 recipeDao.upsertIngredients(
                     recipe.ingredients.map { ingredient ->
                         RecipeIngredientEntity(

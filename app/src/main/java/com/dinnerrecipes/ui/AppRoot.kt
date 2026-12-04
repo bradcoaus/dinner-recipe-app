@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import com.dinnerrecipes.ui.screens.MealHistoryScreen
 import com.dinnerrecipes.ui.screens.RecipeDetailScreen
 import com.dinnerrecipes.ui.screens.SavedScreen
 import com.dinnerrecipes.ui.screens.SearchScreen
+import com.dinnerrecipes.ui.screens.SettingsScreen
 import com.dinnerrecipes.ui.screens.TodayScreen
 import com.dinnerrecipes.ui.theme.RoundedTypography
 
@@ -44,7 +46,6 @@ private data class Tab(val route: String, val label: String, val icon: androidx.
 
 private val TABS = listOf(
     Tab("today", "Today", Icons.Filled.Home),
-    Tab("history", "History", Icons.Filled.History),
     Tab("saved", "Saved", Icons.Filled.Favorite),
     Tab("fridge", "Fridge", Icons.Filled.ShoppingCart),
     Tab("search", "Search", Icons.Filled.Search),
@@ -55,6 +56,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
     val mainViewModel: MainViewModel = viewModel()
     val fridgeViewModel: FridgeInventoryViewModel = viewModel()
     val searchViewModel: SearchViewModel = viewModel()
+    val settingsViewModel: SettingsViewModel = viewModel()
 
     val recipes by mainViewModel.recipes.collectAsState()
     val savedRecipes by mainViewModel.savedRecipes.collectAsState()
@@ -67,10 +69,14 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
     val mealHistory by mainViewModel.mealHistory.collectAsState()
     val searchState by searchViewModel.state.collectAsState()
     val searchMode by searchViewModel.mode.collectAsState()
+    val appSettings by settingsViewModel.settings.collectAsState()
 
     val recommendations = remember(recipes, inventory) {
         recommendForFridge(recipes, inventory)
     }
+
+    val uniqueRecipes = remember(recipes) { recipes.distinctBy { it.id } }
+    val uniqueSaved = remember(savedRecipes) { savedRecipes.distinctBy { it.id } }
 
     androidx.compose.runtime.LaunchedEffect(inventory) {
         mainViewModel.refreshFridgePicks(inventory.map { it.name })
@@ -91,11 +97,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
                             selected = currentRoute == tab.route,
                             onClick = {
                                 navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
                                     launchSingleTop = true
-                                    restoreState = true
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = null) },
@@ -119,7 +121,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
             composable("today") {
                 MaterialTheme(typography = RoundedTypography) {
                     TodayScreen(
-                    recipes = recipes,
+                    recipes = uniqueRecipes,
                     recommendations = recommendations,
                     importState = importState,
                     todayPicks = todayPicks,
@@ -139,6 +141,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
                     onRetryIngredients = { mainViewModel.searchByIngredients(emptyList()) },
                     onRejectFridge = { mainViewModel.rejectFridgeRecipe(it) },
                     onRejectIngredient = { mainViewModel.rejectIngredientRecipe(it) },
+                    onOpenSettings = { navController.navigate("settings") },
                     onFilterSelected = { mainViewModel.setFilter(it) },
                     onRetryPicks = { mainViewModel.retryTodaysPicks() },
                     )
@@ -154,7 +157,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
             }
             composable("saved") {
                 SavedScreen(
-                    recipes = savedRecipes,
+                    recipes = uniqueSaved,
                     onRecipeClick = { navController.navigate("recipe/${it.id}") },
                     onDelete = { mainViewModel.deleteSavedRecipe(it.id) },
                 )
@@ -186,6 +189,14 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
                     },
                 )
             }
+            composable("settings") {
+                SettingsScreen(
+                    settings = appSettings,
+                    onNotificationsChange = { settingsViewModel.setNotificationsEnabled(it) },
+                    onKeepScreenOnChange = { settingsViewModel.setKeepScreenOn(it) },
+                    onOpenHistory = { navController.navigate("history") },
+                )
+            }
             composable("recipe/{recipeId}") { entry ->
                 val recipeId = entry.arguments?.getString("recipeId")
                 val extra = buildList {
@@ -198,6 +209,7 @@ fun DinnerRecipesApp(navController: NavHostController = rememberNavController())
                         recipe = recipe,
                         onBack = { navController.popBackStack() },
                         onToggleFavorite = { mainViewModel.toggleFavorite(recipe) },
+                        keepScreenOn = appSettings.keepScreenOn,
                     )
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
