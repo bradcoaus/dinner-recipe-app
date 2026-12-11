@@ -1,6 +1,7 @@
 // Saved screen — shows approved, imported, and favourited recipes
 package com.dinnerrecipes.ui.screens
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +31,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.dinnerrecipes.model.Recipe
+import com.dinnerrecipes.ui.ClipboardUtils
 
 @Composable
 fun SavedScreen(
@@ -108,9 +112,21 @@ private fun SavedRecipeCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = {
+                    ClipboardUtils.copyToClipboard(
+                        context = context,
+                        text = "${recipe.title}\n${recipe.sourceUrl ?: recipe.id}",
+                        label = "recipe",
+                        message = "Recipe copied to clipboard"
+                    )
+                })
+            },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
@@ -174,4 +190,3 @@ private fun SavedRecipeCard(
         }
     }
 }
-

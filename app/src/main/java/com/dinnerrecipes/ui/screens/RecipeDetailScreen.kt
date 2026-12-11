@@ -3,6 +3,7 @@ package com.dinnerrecipes.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -20,32 +22,50 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.dinnerrecipes.model.Ingredient
 import com.dinnerrecipes.model.Recipe
+import com.dinnerrecipes.ui.ClipboardUtils
+import com.dinnerrecipes.ui.formatRecipeForSharing
+import com.dinnerrecipes.ui.toShareContent
 
 @Composable
 fun RecipeDetailScreen(
@@ -68,6 +88,9 @@ fun RecipeDetailScreen(
 
     val uriHandler = LocalUriHandler.current
 
+    var showContextMenu by remember { mutableStateOf(false) }
+    var contextMenuType by remember { mutableStateOf<ContextMenuType?>(null) }
+
     LazyColumn(modifier = modifier.fillMaxSize()) {
 
         // ---- 1. Hero image ----
@@ -77,7 +100,17 @@ fun RecipeDetailScreen(
                     .fillMaxWidth()
                     .height(240.dp)
                     .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onLongPress = {
+                                if (!recipe.imageUrl.isNullOrBlank()) {
+                                    contextMenuType = ContextMenuType.Image(recipe.imageUrl!!)
+                                    showContextMenu = true
+                                }
+                            }
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 if (!recipe.imageUrl.isNullOrBlank()) {
@@ -153,6 +186,16 @@ fun RecipeDetailScreen(
                     Text(
                         text = recipe.description,
                         style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onLongPress = {
+                                        contextMenuType = ContextMenuType.Link(recipe.description!!)
+                                        showContextMenu = true
+                                    }
+                                )
+                            },
                     )
                 }
 
@@ -187,9 +230,17 @@ fun RecipeDetailScreen(
                         text = url,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable {
-                            runCatching { uriHandler.openUri(url) }
-                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = { runCatching { uriHandler.openUri(url) } },
+                                    onLongPress = {
+                                        contextMenuType = ContextMenuType.Link(url)
+                                        showContextMenu = true
+                                    }
+                                )
+                            },
                     )
                 }
             }
@@ -201,11 +252,34 @@ fun RecipeDetailScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Ingredients",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onLongPress = {
+                                        contextMenuType = ContextMenuType.Ingredients(
+                                            recipe.ingredients.map { formatIngredient(it, scale) }
+                                        )
+                                        showContextMenu = true
+                                    }
+                                )
+                            },
+                    ) {
+                        Text(
+                            text = "Ingredients",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (scale != 1.0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "($currentServings servings)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                     if (scale != 1.0) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -222,17 +296,22 @@ fun RecipeDetailScreen(
                 items = recipe.ingredients,
                 key = { index, _ -> "ingredient_$index" },
             ) { _, ingredient ->
-                Row(
+                val formatted = formatIngredient(ingredient, scale)
+                Text(
+                    text = "\u2022 $formatted",
+                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    Text(text = "\u2022", modifier = Modifier.padding(end = 8.dp))
-                    Text(
-                        text = formatIngredient(ingredient, scale),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onLongPress = {
+                                    contextMenuType = ContextMenuType.Ingredients(listOf(formatted))
+                                    showContextMenu = true
+                                }
+                            )
+                        },
+                )
             }
         }
 
@@ -242,11 +321,24 @@ fun RecipeDetailScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     HorizontalDivider()
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Instructions",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onLongPress = {
+                                        contextMenuType = ContextMenuType.Instructions(recipe.instructions)
+                                        showContextMenu = true
+                                    }
+                                )
+                            },
+                    ) {
+                        Text(
+                            text = "Instructions",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
 
@@ -257,7 +349,15 @@ fun RecipeDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onLongPress = {
+                                    contextMenuType = ContextMenuType.SingleInstruction(step, index + 1)
+                                    showContextMenu = true
+                                }
+                            )
+                        },
                 ) {
                     Box(
                         modifier = Modifier
@@ -283,6 +383,215 @@ fun RecipeDetailScreen(
 
         item(key = "footer_spacer") {
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    // Context menu dialog
+    if (showContextMenu && contextMenuType != null) {
+        ContextMenuDialog(
+            type = contextMenuType!!,
+            onDismiss = { showContextMenu = false; contextMenuType = null },
+            recipe = recipe,
+        )
+    }
+}
+
+sealed class ContextMenuType {
+    data class Image(val imageUrl: String) : ContextMenuType()
+    data class Link(val url: String) : ContextMenuType()
+    data class Ingredients(val ingredients: List<String>) : ContextMenuType()
+    data class Instructions(val instructions: List<String>) : ContextMenuType()
+    data class SingleInstruction(val instruction: String, val stepNumber: Int) : ContextMenuType()
+}
+
+@Composable
+private fun ContextMenuDialog(
+    type: ContextMenuType,
+    onDismiss: () -> Unit,
+    recipe: Recipe,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = when (type) {
+                    is ContextMenuType.Image -> "Image Options"
+                    is ContextMenuType.Link -> "Link Options"
+                    is ContextMenuType.Ingredients -> "Ingredients Options"
+                    is ContextMenuType.Instructions -> "Instructions Options"
+                    is ContextMenuType.SingleInstruction -> "Step ${type.stepNumber} Options"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                when (type) {
+                    is ContextMenuType.Image -> {
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = "Copy Image URL",
+                            onClick = {
+                                ClipboardUtils.copyToClipboard(context, type.imageUrl, "image_url", "Image URL copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = "Share Image",
+                            onClick = {
+                                ClipboardUtils.shareImage(context, type.imageUrl, recipe.title)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    is ContextMenuType.Link -> {
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = "Copy Link",
+                            onClick = {
+                                ClipboardUtils.copyToClipboard(context, type.url, "url", "Link copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = "Share Link",
+                            onClick = {
+                                ClipboardUtils.shareText(context, type.url, recipe.title)
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Link,
+                            text = "Open in Browser",
+                            onClick = {
+                                ClipboardUtils.openUrl(context, type.url)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    is ContextMenuType.Ingredients -> {
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = if (type.ingredients.size == 1) "Copy This Ingredient" else "Copy All Ingredients",
+                            onClick = {
+                                val text = type.ingredients.joinToString("\n") { "• $it" }
+                                ClipboardUtils.copyToClipboard(context, text, "ingredients", "Ingredients copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = if (type.ingredients.size == 1) "Share This Ingredient" else "Share Ingredients",
+                            onClick = {
+                                val text = "Ingredients for ${recipe.title}:\n\n${type.ingredients.joinToString("\n") { "• $it" }}"
+                                ClipboardUtils.shareText(context, text, recipe.title)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    is ContextMenuType.Instructions -> {
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = "Copy All Instructions",
+                            onClick = {
+                                val text = type.instructions.joinToString("\n") { "${type.instructions.indexOf(it) + 1}. $it" }
+                                ClipboardUtils.copyToClipboard(context, text, "instructions", "Instructions copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = "Share Instructions",
+                            onClick = {
+                                val text = "Instructions for ${recipe.title}:\n\n${type.instructions.joinToString("\n") { "${type.instructions.indexOf(it) + 1}. $it" }}"
+                                ClipboardUtils.shareText(context, text, recipe.title)
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = "Copy Full Recipe",
+                            onClick = {
+                                val shareContent = recipe.toShareContent()
+                                val text = formatRecipeForSharing(shareContent)
+                                ClipboardUtils.copyToClipboard(context, text, "recipe", "Full recipe copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = "Share Full Recipe",
+                            onClick = {
+                                val shareContent = recipe.toShareContent()
+                                val text = formatRecipeForSharing(shareContent)
+                                ClipboardUtils.shareText(context, text, recipe.title)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    is ContextMenuType.SingleInstruction -> {
+                        MenuDialogButton(
+                            icon = Icons.Filled.ContentCopy,
+                            text = "Copy This Step",
+                            onClick = {
+                                ClipboardUtils.copyToClipboard(context, type.instruction, "instruction", "Step copied")
+                                onDismiss()
+                            },
+                        )
+                        MenuDialogButton(
+                            icon = Icons.Filled.Share,
+                            text = "Share This Step",
+                            onClick = {
+                                ClipboardUtils.shareText(context, "Step ${type.stepNumber}: ${type.instruction}", recipe.title)
+                                onDismiss()
+                            },
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                MenuDialogButton(
+                    icon = Icons.Filled.Close,
+                    text = "Cancel",
+                    onClick = onDismiss,
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = {},
+    )
+}
+
+@Composable
+private fun MenuDialogButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }

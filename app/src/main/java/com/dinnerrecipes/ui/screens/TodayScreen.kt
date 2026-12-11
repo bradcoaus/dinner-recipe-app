@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -134,7 +135,14 @@ Column(modifier = Modifier.weight(1f)) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Import", color = MaterialTheme.colorScheme.primary)
             }
-                IconButton(onClick = onOpenSettings) {
+            IconButton(onClick = { onRetryPicks() }) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Refresh recipes",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
                     Icon(
                         imageVector = Icons.Filled.Settings,
                         contentDescription = "Settings",

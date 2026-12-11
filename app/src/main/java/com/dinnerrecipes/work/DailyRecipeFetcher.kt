@@ -11,9 +11,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dinnerrecipes.App
 import com.dinnerrecipes.MainActivity
-import com.dinnerrecipes.data.MealDbApi
 import com.dinnerrecipes.data.RecipeRepository
-import com.dinnerrecipes.data.SpoonacularApi
 import com.dinnerrecipes.database.DailyPickEntity
 import com.dinnerrecipes.database.RecipeDatabase
 import com.dinnerrecipes.database.RecipeIngredientEntity
@@ -35,17 +33,8 @@ class DailyRecipeFetcherWorker(
             val today = LocalDate.now().toString()
             dao.deleteAllPicks()
 
-            val results = runCatching { SpoonacularApi.searchRecipes("dinner", 5) }
-                .getOrDefault(emptyList())
-            val fromSpoonacular = results.take(3).mapNotNull { id ->
-                SpoonacularApi.getRecipeDetails(id.id)?.let { RecipeRepository.mapToRecipe(it) }
-            }
-
-            val recipes = if (fromSpoonacular.isNotEmpty()) {
-                fromSpoonacular
-            } else {
-                (1..3).mapNotNull { MealDbApi.random() }.map { RecipeRepository.mapMealDb(it) }
-            }
+            // Use new RecipeRepository with Forkue + RecipeWiki as primary sources
+            val recipes = RecipeRepository.fetchRandomRecipes(3)
 
             val ids = recipes.map { recipe ->
                 dao.upsert(recipe.toEntity(status = "PICK"))

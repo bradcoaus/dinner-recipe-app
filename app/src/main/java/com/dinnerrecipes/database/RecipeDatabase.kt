@@ -239,6 +239,9 @@ interface RecipeDao {
     @Query("SELECT * FROM meal_history ORDER BY timestamp DESC")
     fun observeHistory(): Flow<List<MealHistoryEntity>>
 
+    @Query("SELECT DISTINCT recipeId FROM meal_history WHERE action = 'rejected'")
+    suspend fun getRejectedRecipeIds(): List<String>
+
     @Query("DELETE FROM meal_history WHERE id = :id")
     suspend fun deleteHistoryEntry(id: Long)
 

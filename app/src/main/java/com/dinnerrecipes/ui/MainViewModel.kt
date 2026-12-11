@@ -200,21 +200,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val filter = _currentFilter.value
                 val existing = recipeDao.getForDate(todayDate)
-                if (existing != null && existing.filter == filter.name) {
-                    val ids = existing.recipeIds.split(",").filter { it.isNotBlank() }
-                    val allPresent = ids.all { id ->
-                        val e = recipeDao.getById(id)
-                        e != null && e.status == "PICK"
-                    }
-                    if (allPresent && ids.size == 3) return@launch
+                val pickIds = mutableListOf<String>()
+                if (existing != null) {
+                    pickIds.addAll(existing.recipeIds.split(",").filter { it.isNotBlank() })
+                }
+                val activePicks = pickIds.mapNotNull { id -> recipeDao.getById(id) }.filter { it?.status == "PICK" }
+                if (activePicks.size >= 3) {
+                    val chosenEntities = activePicks.take(3)
+                    val chosen = chosenEntities.map { it.toModel() }
+                    val chosenIds = chosen.map { it.id }
+                    recipeDao.upsertPick(
+                        DailyPickEntity(
+                            date = todayDate,
+                            recipeIds = chosenIds.joinToString(","),
+                            selectedRecipeId = null,
+                            createdAt = System.currentTimeMillis(),
+                            filter = filter.name,
+                        )
+                    )
+                    _todayPicksState.value = TodayPicks.Loaded(chosen, null)
+                    return@launch
                 }
 
-                val searchResults = SpoonacularApi.searchRecipes(
-                    query = filter.query ?: "dinner",
-                    number = 15,
-                    type = filter.spoonacularType,
-                )
-                if (searchResults.size < 3) {
+                // Get rejected recipe IDs to filter them out
+                val rejectedIds = recipeDao.getRejectedRecipeIds().toSet()
+
+                // Use varied search queries to get more diverse results
+                val searchQueries = getVariedSearchQueries(filter)
+                val allResults = mutableListOf<SpoonacularSearchResult>()
+
+                for (query in searchQueries) {
+                    val results = SpoonacularApi.searchRecipes(
+                        query = query,
+                        number = 10,
+                        type = filter.spoonacularType,
+                    )
+                    // Filter out already rejected recipes
+                    val filtered: List<SpoonacularSearchResult> = results.filterNot { rejectedIds.contains(it.id.toString()) }
+                    allResults.addAll(filtered)
+                }
+
+                // Deduplicate by ID
+                val uniqueResults = allResults.distinctBy { it.id }
+
+                if (uniqueResults.size < 3) {
                     _todayPicksState.value = TodayPicks.Error(
                         message = "Couldn't find enough recipes. Try a different filter.",
                         canRetry = true,
@@ -226,7 +255,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                 // Pass 2: rank search results by learned preference weights.
                 // Search results only carry title, so we score on title keywords
-                // (no extra API calls), keep the top 6, then fetch details for 3.
+                // (no extra API calls), keep the top 8, then fetch details for 3.
                 // Ingredient-level stats (ing:<token>) are folded into the same map.
                 val raw = recipeDao.getAllWeights()
                 val weights = raw
@@ -237,8 +266,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val token = stat.word.removePrefix(ING_PREFIX)
                     weights[token] = (weights[token] ?: 0) + stat.score
                 }
-                val ranked = rankByPreferences(searchResults, weights)
-                val chosen = ranked.take(6).shuffled().take(3)
+                val ranked = rankByPreferences(uniqueResults, weights)
+                // Take top 8, shuffle, then take 3 for more variety
+                val chosen = ranked.take(8).shuffled().take(3)
                 val chosenIds = mutableListOf<String>()
 
                 for (result in chosen) {
@@ -287,6 +317,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } catch (e: Exception) {
                 e.printStackTrace()
+                // Try RecipeRepository as final fallback (uses Forkue/RecipeWiki)
+                try {
+                    val fallbackRecipes = RecipeRepository.fetchRandomRecipes(3)
+                    if (fallbackRecipes.isNotEmpty()) {
+                        val chosenIds = fallbackRecipes.map { recipe ->
+                            recipeDao.upsert(recipe.toEntity(status = "PICK"))
+                            recipeDao.deleteIngredientsFor(recipe.id)
+                            recipeDao.upsertIngredients(
+                                recipe.ingredients.map { ing ->
+                                    RecipeIngredientEntity(
+                                        recipeId = recipe.id,
+                                        ingredientName = ing.name,
+                                        quantity = ing.amount?.toDoubleOrNull() ?: 0.0,
+                                        unit = ing.unit,
+                                        amountText = ing.amount,
+                                    )
+                                }
+                            )
+                            recipe.id
+                        }
+                        recipeDao.upsertPick(
+                            DailyPickEntity(
+                                date = todayDate,
+                                recipeIds = chosenIds.joinToString(","),
+                                selectedRecipeId = null,
+                                createdAt = System.currentTimeMillis(),
+                                filter = _currentFilter.value.name,
+                            )
+                        )
+                        _todayPicksState.value = TodayPicks.Loaded(fallbackRecipes, null)
+                        return@launch
+                    }
+                } catch (fallbackError: Exception) {
+                    // Ignore
+                }
                 _todayPicksState.value = TodayPicks.Error(
                     message = "Couldn't load recipes: ${e.message ?: "unknown error"}. Check your connection.",
                     canRetry = true,
@@ -369,6 +434,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _fridgePicks.value = TodayPicks.Loading
             try {
+                // Use RecipeRepository with primary free sources
+                val query = names.joinToString(", ")
+                val recipes = RecipeRepository.fetchRecipes(query, count = 3)
+                if (recipes.isNotEmpty()) {
+                    _fridgePicks.value = TodayPicks.Loaded(recipes, null)
+                    return@launch
+                }
+                
+                // Fallback to Spoonacular if primary sources fail
                 val results = SpoonacularApi.searchRecipes(
                     query = "",
                     number = 6,
@@ -417,6 +491,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _ingredientPicks.value = TodayPicks.Loading
             try {
+                // Use RecipeRepository with primary free sources
+                val query = names.joinToString(", ")
+                val recipes = RecipeRepository.fetchRecipes(query, count = 3)
+                if (recipes.isNotEmpty()) {
+                    _ingredientPicks.value = TodayPicks.Loaded(recipes, null)
+                    return@launch
+                }
+
+                // Fallback to Spoonacular if primary sources fail
                 val results = SpoonacularApi.searchRecipes(
                     query = "",
                     number = 10,
@@ -586,15 +669,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    // Pass 2: score search results by summing the learned weights of their
-    // title keywords, highest first. Stable for equal scores.
+    // Generate varied search queries to get more diverse daily recipes
+    private fun getVariedSearchQueries(filter: MealFilter): List<String> {
+        val baseQuery = filter.query ?: "dinner"
+        val queries = mutableListOf<String>()
+
+        // Always include the base query
+        queries.add(baseQuery)
+
+        // Add meal-type specific queries for variety
+        when (filter) {
+            MealFilter.ALL -> {
+                queries.addAll(listOf("chicken", "pasta", "beef", "salmon", "vegetarian", "soup", "stir fry", "casserole", "tacos", "curry"))
+            }
+            MealFilter.CHICKEN -> {
+                queries.addAll(listOf("chicken breast", "chicken thighs", "chicken curry", "grilled chicken", "chicken soup", "chicken stir fry", "chicken parmesan"))
+            }
+            MealFilter.BEEF -> {
+                queries.addAll(listOf("ground beef", "steak", "beef stew", "meatballs", "beef tacos", "beef stir fry", "beef bourguignon"))
+            }
+            MealFilter.PORK -> {
+                queries.addAll(listOf("pork chops", "pulled pork", "pork tenderloin", "pork stir fry", "pork belly", "carnitas"))
+            }
+            MealFilter.VEGETARIAN -> {
+                queries.addAll(listOf("vegetarian pasta", "veggie burger", "tofu", "lentil", "chickpea", "vegetable curry", "vegetarian chili", "stuffed peppers"))
+            }
+            MealFilter.PASTA -> {
+                queries.addAll(listOf("spaghetti", "lasagna", "fettuccine", "penne", "ravioli", "mac and cheese", "pasta bake", "carbonara"))
+            }
+            MealFilter.SEAFOOD -> {
+                queries.addAll(listOf("salmon", "shrimp", "fish tacos", "seafood pasta", "cod", "scallops", "fish curry", "grilled fish"))
+            }
+        }
+
+        // Shuffle and take a subset for variety (max 5 queries to avoid too many API calls)
+        return queries.shuffled().take(5)
+    }
+
+    // Pass 2: rank search results by learned preference weights, with randomness to ensure variety.
+    // Results are shuffled first, then weighted scoring ensures variety while preventing
+    // complete stagnation from prior preferences.
     private fun rankByPreferences(
         results: List<SpoonacularSearchResult>,
         weights: Map<String, Int>,
     ): List<SpoonacularSearchResult> {
-        return results.sortedByDescending { result ->
-            PreferenceExtractor.keywordsFromTitle(result.title)
+        // Shuffle first to ensure randomness, then apply weight bias
+        val shuffled = results.shuffled()
+        return shuffled.sortedByDescending { result ->
+            val baseScore = PreferenceExtractor.keywordsFromTitle(result.title)
                 .sumOf { weights[it] ?: 0 }
+            // Add small random factor to prevent complete stagnation
+            baseScore + (Math.random().toInt() % 5)
         }
     }
 
